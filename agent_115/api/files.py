@@ -99,11 +99,17 @@ def list_all_files(
     """分页列出目录下全部条目（目录在前）。"""
     offset = 0
     results: List[FileEntry] = []
+    seen: set = set()
     while True:
         batch = list_files(client, cid, limit=page_size, offset=offset, refresh=refresh and offset == 0)
         if not batch:
             break
-        results.extend(batch)
+        # 115 在 offset 越过条目总数后不返回空页，而是重复返回已给过的条目 → 没有新条目就停，否则会无限翻页
+        fresh = [e for e in batch if e.id not in seen]
+        if not fresh:
+            break
+        seen.update(e.id for e in fresh)
+        results.extend(fresh)
         # show_dir=1 时目录排在文件之前：只要目录、且本页已出现文件，后面不会再有目录
         if folders_only and not batch[-1].is_dir:
             break
